@@ -6,7 +6,8 @@
       "**/.*",
       "**/node_modules/**",
       "README.md",
-      "GITHUB_INSTRUCTIONS.md"
+      "GITHUB_INSTRUCTIONS.md",
+      "tests/**"
     ],
     "rewrites": [
       {

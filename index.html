@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Motion road: CSS transitions and gentle opacity keyframes only, keeping CPU usage minimal on 24/7 factory displays and honoring prefers-reduced-motion. -->
 <html lang="th">
 
 <head>
@@ -80,6 +81,16 @@
         .animate-pulse-soft {
             animation: pulse-soft 2s infinite;
         }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            ::before,
+            ::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
     </style>
 </head>
 
@@ -97,19 +108,24 @@
                 </svg>
             </div>
             <div>
-                <h1 class="text-xl font-bold text-gray-800 dark:text-white leading-tight">Factory Alert System</h1>
-                <p class="text-xs text-gray-500 dark:text-gray-400">ระบบแจ้งเตือนเวลาพักอัตโนมัติ</p>
+                <h1 class="text-xl font-bold text-gray-900 dark:text-white leading-tight">Factory Alert System</h1>
+                <p class="text-xs text-gray-600 dark:text-gray-300">ระบบแจ้งเตือนเวลาพักอัตโนมัติ</p>
             </div>
         </div>
 
         <div class="flex items-center gap-2">
+            <span id="audio-status-badge"
+                class="inline-flex items-center min-h-[28px] text-xs font-semibold px-3 py-1 rounded-full bg-amber-200 text-amber-950 dark:bg-amber-800 dark:text-amber-50 cursor-pointer"
+                title="สถานะระบบเสียงแจ้งเตือน">
+                🔇 คลิกเพื่อเปิดเสียง
+            </span>
             <div id="header-clock"
-                class="hidden md:block font-mono text-lg font-bold mr-4 text-gray-600 dark:text-gray-300">
+                class="hidden md:block font-mono text-lg font-bold mx-3 text-gray-700 dark:text-gray-200">
                 --:--:--
             </div>
 
-            <button id="theme-toggle"
-                class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" title="เปลี่ยนธีม">
+            <button id="theme-toggle" type="button" aria-label="สลับโหมดมืดหรือสว่าง"
+                class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" title="สลับโหมดมืดหรือสว่าง">
                 <svg id="sun-icon" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z">
@@ -121,16 +137,16 @@
                     </path>
                 </svg>
             </button>
-            <button id="fullscreen-btn"
-                class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" title="เต็มจอ">
+            <button id="fullscreen-btn" type="button" aria-label="แสดงผลเต็มจอ"
+                class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" title="แสดงผลเต็มจอ">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                     stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 4l-5-5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
                 </svg>
             </button>
-            <button id="settings-btn"
-                class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" title="ตั้งค่า">
+            <button id="settings-btn" type="button" aria-label="ตั้งค่าระบบ"
+                class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" title="ตั้งค่าระบบ">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                     stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -141,6 +157,16 @@
             </button>
         </div>
     </header>
+
+    <!-- Audio Autoplay Unlock Banner -->
+    <div id="audio-unlock-banner"
+        class="bg-amber-500 text-gray-950 px-4 py-2.5 text-sm font-medium flex flex-wrap items-center justify-center gap-3 shadow-sm z-20 hidden">
+        <span>🔇 เบราว์เซอร์บล็อกเสียงอัตโนมัติหลังเปิดหน้าใหม่ — คลิกเพื่อเปิดระบบเสียงแจ้งเตือนให้พร้อมทำงาน</span>
+        <button id="unlock-audio-btn" type="button"
+            class="min-h-[28px] px-4 py-1 bg-gray-900 text-white hover:bg-gray-800 rounded-full text-xs font-bold shadow transition-colors">
+            เปิดระบบเสียงทันที
+        </button>
+    </div>
 
     <!-- Main Content -->
     <main class="flex-1 flex overflow-hidden relative">
@@ -154,34 +180,34 @@
 
             <div class="z-10 text-center w-full max-w-4xl">
                 <div id="status-badge"
-                    class="inline-block px-4 py-2 rounded-full text-base font-bold uppercase tracking-wider mb-8 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 shadow-sm transition-all duration-300">
+                    class="inline-block px-5 py-2 rounded-full text-base font-bold mb-8 bg-emerald-100 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100 shadow-sm transition-all duration-300">
                     🟢 เวลาทำงานปกติ
                 </div>
 
                 <div class="mb-4">
                     <h2 id="main-clock"
-                        class="text-8xl md:text-9xl font-bold font-mono tracking-tight text-gray-800 dark:text-white drop-shadow-sm clock-digit">
+                        class="text-8xl md:text-9xl font-bold font-mono tracking-tight text-gray-900 dark:text-white drop-shadow-sm clock-digit">
                         --:--:--
                     </h2>
-                    <p id="main-date" class="text-xl md:text-2xl text-gray-500 dark:text-gray-400 mt-2 font-light">
+                    <p id="main-date" class="text-xl md:text-2xl text-gray-700 dark:text-gray-200 mt-2">
                         ...
                     </p>
                 </div>
 
                 <div
-                    class="bg-white/50 dark:bg-gray-800/50 backdrop-blur-sm p-6 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-lg max-w-2xl mx-auto mt-12 transform hover:scale-[1.02] transition-transform duration-300">
+                    class="bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm p-6 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-lg max-w-2xl mx-auto mt-12 transition-transform duration-300">
                     <div class="flex flex-col md:flex-row justify-between items-center gap-4 text-center md:text-left">
                         <div>
-                            <span
-                                class="text-sm text-gray-500 dark:text-gray-400 uppercase tracking-widest font-semibold block mb-1">เหตุการณ์ถัดไป</span>
-                            <h3 id="next-event-name" class="text-2xl font-bold text-gray-800 dark:text-white">...</h3>
-                            <p id="next-event-time" class="text-blue-600 dark:text-blue-400 font-medium">...</p>
+                            <span id="next-event-label"
+                                class="text-sm text-gray-700 dark:text-gray-300 font-semibold block mb-1">การแจ้งเตือนถัดไป</span>
+                            <h3 id="next-event-name" class="text-2xl font-bold text-gray-900 dark:text-white">...</h3>
+                            <p id="next-event-time" class="text-blue-700 dark:text-blue-300 font-medium">...</p>
                         </div>
                         <div class="text-center md:text-right">
                             <span
-                                class="text-sm text-gray-500 dark:text-gray-400 uppercase tracking-widest font-semibold block mb-1">เหลือเวลาอีก</span>
+                                class="text-sm text-gray-700 dark:text-gray-300 font-semibold block mb-1">เหลือเวลาอีก</span>
                             <div id="countdown"
-                                class="text-4xl font-mono font-bold text-gray-800 dark:text-white clock-digit">
+                                class="text-4xl font-mono font-bold text-gray-900 dark:text-white clock-digit">
                                 --:--:--
                             </div>
                         </div>
@@ -189,35 +215,35 @@
                 </div>
 
                 <div class="mt-12 w-full max-w-2xl mx-auto">
-                    <div class="flex justify-between text-xs text-gray-400 dark:text-gray-500 mb-2 uppercase">
-                        <span>Start 08:00</span>
-                        <span>End 17:00</span>
+                    <div class="flex justify-between text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        <span id="progress-start-label">เริ่ม 08:00</span>
+                        <span id="progress-end-label">สิ้นสุด 17:30</span>
                     </div>
                     <div class="h-4 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden shadow-inner relative">
                         <div id="day-progress"
-                            class="h-full bg-gradient-to-r from-blue-400 to-blue-600 w-0 transition-all duration-1000 ease-linear rounded-full relative">
+                            class="h-full bg-gradient-to-r from-blue-500 to-blue-700 w-0 transition-all duration-1000 ease-linear rounded-full relative">
                             <div class="absolute right-0 top-0 bottom-0 w-1 bg-white/30 animate-pulse"></div>
                         </div>
                         <div id="progress-markers" class="absolute inset-0 pointer-events-none"></div>
                     </div>
-                    <div class="text-center mt-2 text-sm text-gray-500 dark:text-gray-400" id="progress-text">
-                        0% ของวันทำงาน
+                    <div class="text-center mt-2 text-sm font-medium text-gray-700 dark:text-gray-300" id="progress-text">
+                        0% ของตารางเวลาวันนี้
                     </div>
                 </div>
             </div>
         </section>
 
         <!-- Right Side: Settings Panel (Drawer) -->
-        <aside id="settings-panel"
+        <aside id="settings-panel" inert
             class="absolute right-0 top-0 bottom-0 w-full sm:w-96 bg-white dark:bg-gray-800 shadow-2xl transform translate-x-full transition-transform duration-300 z-50 flex flex-col border-l border-gray-200 dark:border-gray-700">
             <div
                 class="p-4 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-800/50">
                 <h2 class="text-lg font-bold flex items-center gap-2">
-                    <span class="bg-blue-100 dark:bg-blue-900 p-1 rounded text-blue-600 dark:text-blue-300">⚙️</span>
+                    <span aria-hidden="true" class="bg-blue-100 dark:bg-blue-900 p-1 rounded text-blue-800 dark:text-blue-100">⚙️</span>
                     การตั้งค่า
                 </h2>
-                <button id="close-settings"
-                    class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors">
+                <button id="close-settings" type="button" title="ปิดหน้าต่างตั้งค่า" aria-label="ปิดหน้าต่างตั้งค่า"
+                    class="p-1 min-h-[28px] min-w-[28px] text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white transition-colors">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -230,16 +256,22 @@
 
                 <!-- Time & Alarm List -->
                 <div>
-                    <div class="flex justify-between items-end mb-3">
-                        <h3 class="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                            ช่วงเวลาพัก (Breaks)</h3>
-                        <button id="add-break-btn"
-                            class="text-xs bg-blue-50 text-blue-600 px-2 py-1 rounded hover:bg-blue-100 border border-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800 transition-colors">
-                            + เพิ่มช่วงเวลา
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-sm font-bold text-gray-700 dark:text-gray-200">
+                            ตารางเวลาแจ้งเตือน (Slots)</h3>
+                        <button id="add-break-btn" type="button"
+                            class="min-h-[28px] text-xs font-semibold bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 shadow-sm transition-colors">
+                            + เพิ่มเวลาเตือน
+                        </button>
+                    </div>
+                    <div class="mb-3">
+                        <button id="preset-slots-btn" type="button"
+                            class="min-h-[30px] w-full text-xs font-medium bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100 py-1.5 px-3 rounded-lg border border-gray-300 dark:border-gray-600 transition-colors">
+                            📋 โหลดตารางมาตรฐาน 5 รอบ (08:00 - 17:30)
                         </button>
                     </div>
 
-                    <div id="break-list" class="space-y-3">
+                    <div id="break-list" class="space-y-2.5">
                         <!-- Items injected here -->
                     </div>
                 </div>
@@ -248,44 +280,43 @@
 
                 <!-- Sound Library & Selection -->
                 <div>
-                    <h3 class="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">
+                    <h3 class="text-sm font-bold text-gray-700 dark:text-gray-200 mb-3">
                         คลังเสียง (Sound Library)</h3>
 
                     <!-- Add New Sound -->
                     <div
                         class="mb-4 bg-gray-50 dark:bg-gray-900/50 p-3 rounded-lg border border-dashed border-gray-300 dark:border-gray-600">
-                        <label class="block text-xs font-medium mb-2 text-gray-500">เพิ่มเสียงใหม่ (Mp3)</label>
+                        <label for="library-upload" class="block text-xs font-medium mb-2 text-gray-700 dark:text-gray-200">เพิ่มเสียงใหม่ (MP3)</label>
                         <input type="file" id="library-upload" accept="audio/*"
-                            class="text-xs w-full text-gray-500 dark:text-gray-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 dark:file:bg-blue-900/50 dark:file:text-blue-200 cursor-pointer" />
-                        <p class="text-[10px] text-gray-400 mt-1">* ไฟล์จะถูกเก็บในเครื่องนี้เท่านั้น
-                            ไม่ซิงค์ไปเครื่องอื่น</p>
+                            class="min-h-[28px] text-xs w-full text-gray-700 dark:text-gray-200 file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-100 file:text-blue-800 hover:file:bg-blue-200 dark:file:bg-blue-900 dark:file:text-blue-100 cursor-pointer" />
+                        <p class="text-xs text-gray-600 dark:text-gray-300 mt-1">* ไฟล์จะถูกเก็บในเครื่องนี้เท่านั้น ไม่ซิงค์ไปเครื่องอื่น</p>
                     </div>
 
                     <!-- Selectors -->
                     <div class="space-y-4">
                         <div
                             class="bg-gray-50 dark:bg-gray-900/50 p-3 rounded-lg border border-gray-100 dark:border-gray-700">
-                            <label class="block text-sm font-medium mb-2">เสียงเริ่มพัก (Break Start)</label>
+                            <label for="sound-start-select" class="block text-sm font-medium mb-2">เสียงเตือนพักเบรค / พักเที่ยง</label>
                             <div class="flex gap-2">
                                 <select id="sound-start-select"
-                                    class="flex-1 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 rounded text-sm p-2 focus:ring-blue-500 focus:border-blue-500 dark:text-white">
+                                    class="flex-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded text-sm p-2 focus:ring-blue-500 focus:border-blue-500 dark:text-white">
                                     <!-- Options injected via JS -->
                                 </select>
-                                <button id="test-start-sound"
-                                    class="w-10 flex items-center justify-center bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 rounded text-gray-600 dark:text-gray-300 transition-colors">▶</button>
+                                <button id="test-start-sound" type="button" title="ทดสอบฟังเสียงพักเบรค" aria-label="ทดสอบฟังเสียงพักเบรค"
+                                    class="w-10 flex items-center justify-center bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 rounded text-gray-700 dark:text-gray-200 transition-colors">▶</button>
                             </div>
                         </div>
 
                         <div
                             class="bg-gray-50 dark:bg-gray-900/50 p-3 rounded-lg border border-gray-100 dark:border-gray-700">
-                            <label class="block text-sm font-medium mb-2">เสียงหมดเวลาพัก (Work Start)</label>
+                            <label for="sound-end-select" class="block text-sm font-medium mb-2">เสียงเตือนเข้างาน (เช้า / บ่าย / เย็น)</label>
                             <div class="flex gap-2">
                                 <select id="sound-end-select"
-                                    class="flex-1 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 rounded text-sm p-2 focus:ring-blue-500 focus:border-blue-500 dark:text-white">
+                                    class="flex-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded text-sm p-2 focus:ring-blue-500 focus:border-blue-500 dark:text-white">
                                     <!-- Options injected via JS -->
                                 </select>
-                                <button id="test-end-sound"
-                                    class="w-10 flex items-center justify-center bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 rounded text-gray-600 dark:text-gray-300 transition-colors">▶</button>
+                                <button id="test-end-sound" type="button" title="ทดสอบฟังเสียงเข้างาน" aria-label="ทดสอบฟังเสียงเข้างาน"
+                                    class="w-10 flex items-center justify-center bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 rounded text-gray-700 dark:text-gray-200 transition-colors">▶</button>
                             </div>
                         </div>
 
@@ -296,7 +327,7 @@
                                 <span id="volume-val">100%</span>
                             </div>
                             <input type="range" id="volume-slider" min="0" max="100" value="100"
-                                class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700 accent-blue-600">
+                                class="w-full h-6 bg-transparent cursor-pointer accent-blue-600">
                         </div>
                     </div>
                 </div>
@@ -305,24 +336,40 @@
 
                 <!-- System Options -->
                 <div>
-                    <h3 class="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">ระบบ
-                        (System)</h3>
+                    <h3 class="text-sm font-bold text-gray-700 dark:text-gray-200 mb-3">ระบบ (System)</h3>
                     <div class="space-y-2">
                         <label
                             class="flex items-center space-x-3 p-2 hover:bg-gray-50 dark:hover:bg-gray-900/50 rounded cursor-pointer">
                             <input type="checkbox" id="notify-toggle"
-                                class="form-checkbox h-5 w-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600">
+                                class="form-checkbox h-6 w-6 text-blue-600 rounded border-gray-300 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600">
                             <span class="text-sm">การแจ้งเตือน Browser Notification</span>
                         </label>
                         <label
                             class="flex items-center space-x-3 p-2 hover:bg-gray-50 dark:hover:bg-gray-900/50 rounded cursor-pointer">
                             <input type="checkbox" id="auto-fullscreen"
-                                class="form-checkbox h-5 w-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600">
+                                class="form-checkbox h-6 w-6 text-blue-600 rounded border-gray-300 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600">
                             <span class="text-sm">เข้าโหมดเต็มจออัตโนมัติเมื่อพัก</span>
                         </label>
-                        <div class="pt-2">
-                            <button id="reset-data"
-                                class="text-xs text-red-500 hover:text-red-700 underline">รีเซ็ตข้อมูลทั้งหมด</button>
+                        <div class="p-2">
+                            <label for="auto-dismiss-select" class="block text-sm font-medium mb-1">
+                                ปิดหน้าแจ้งเตือนอัตโนมัติ (กันหน้าค้างข้ามคืน)
+                            </label>
+                            <select id="auto-dismiss-select"
+                                class="w-full bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded text-sm p-2 focus:ring-blue-500 focus:border-blue-500 dark:text-white">
+                                <option value="30">ภายใน 30 วินาที</option>
+                                <option value="45" selected>ภายใน 45 วินาที (แนะนำ)</option>
+                                <option value="60">ภายใน 60 วินาที</option>
+                                <option value="120">ภายใน 120 วินาที</option>
+                            </select>
+                        </div>
+                        <div class="p-2.5 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-xs text-blue-800 dark:text-blue-200 leading-relaxed">
+                            💡 <strong>สำหรับเปิดจอทิ้ง 24 ชม.:</strong> คลิกไอคอนด้านซ้ายของแถบ URL เลือก
+                            <strong>การตั้งค่าเว็บไซต์ (Site Settings) &rarr; เสียง (Sound) &rarr; อนุญาต (Allow)</strong>
+                            เพื่อให้เสียงดังอัตโนมัติแม้รีสตาร์ทเครื่อง
+                        </div>
+                        <div class="pt-2 px-2">
+                            <button id="reset-data" type="button"
+                                class="min-h-[28px] py-1 text-xs font-medium text-red-700 dark:text-red-300 hover:underline">รีเซ็ตข้อมูลทั้งหมดกลับเป็นค่าเริ่มต้น</button>
                         </div>
                     </div>
                 </div>
@@ -330,8 +377,8 @@
             </div>
 
             <div
-                class="p-4 bg-gray-50 dark:bg-gray-900 text-center text-xs text-gray-400 border-t border-gray-100 dark:border-gray-700">
-                Factory Alert System v1.5
+                class="p-4 bg-gray-50 dark:bg-gray-900 text-center text-xs text-gray-600 dark:text-gray-300 border-t border-gray-200 dark:border-gray-700">
+                Factory Alert System v1.6 (24/7 Reliable Edition)
             </div>
         </aside>
 
@@ -341,55 +388,28 @@
 
     </main>
 
-    <!-- Modal: Password -->
-    <div id="password-modal" class="fixed inset-0 z-[150] flex items-center justify-center p-4 hidden">
-        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" id="pwd-backdrop"></div>
-        <div
-            class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-xs relative overflow-hidden z-10 p-6 text-center transform scale-95 transition-all">
-            <div class="mb-4 text-blue-500">
-                <svg class="w-12 h-12 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z">
-                    </path>
-                </svg>
-            </div>
-            <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-2">ใส่รหัสผ่านเพื่อตั้งค่า</h3>
-            <p class="text-xs text-gray-500 mb-4">กรุณากรอกรหัสผ่านเพื่อเข้าถึงส่วนนี้</p>
-
-            <input type="password" id="pwd-input"
-                class="w-full text-center border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:text-white text-lg p-2 tracking-widest mb-2"
-                placeholder="••••••••">
-            <p id="pwd-error" class="text-xs text-red-500 hidden mb-2">รหัสผ่านไม่ถูกต้อง</p>
-
-            <div class="flex gap-2 justify-center mt-2">
-                <button id="pwd-cancel"
-                    class="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded">ยกเลิก</button>
-                <button id="pwd-submit"
-                    class="px-6 py-2 text-sm text-white bg-blue-600 hover:bg-blue-700 rounded shadow">ยืนยัน</button>
-            </div>
-        </div>
-    </div>
-
     <!-- Templates & Modals -->
     <template id="break-item-template">
         <div
-            class="break-item bg-white dark:bg-gray-700 p-3 rounded-lg shadow-sm border-l-4 border-blue-500 flex justify-between items-center group hover:shadow-md transition-shadow">
-            <div>
-                <div class="font-bold text-gray-800 dark:text-white break-name text-sm">...</div>
-                <div class="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5"><span
-                        class="break-start">--:--</span> - <span class="break-end">--:--</span></div>
+            class="break-item bg-white dark:bg-gray-700 p-3 rounded-lg shadow-sm border-l-4 border-emerald-500 flex justify-between items-center hover:shadow-md transition-shadow">
+            <div class="min-w-0 pr-2">
+                <div class="flex items-center gap-2">
+                    <span class="slot-time font-mono font-bold text-sm text-gray-900 dark:text-white">--:-- น.</span>
+                    <span class="slot-type-badge text-[11px] font-semibold px-2 py-0.5 rounded-full">...</span>
+                </div>
+                <div class="font-medium text-gray-700 dark:text-gray-200 break-name text-sm mt-0.5 truncate">...</div>
             </div>
-            <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button
-                    class="edit-btn p-1.5 text-gray-400 hover:text-blue-500 rounded hover:bg-blue-50 dark:hover:bg-gray-600 transition-colors">
+            <div class="flex items-center gap-1 shrink-0">
+                <button type="button" title="แก้ไขเวลานี้" aria-label="แก้ไขเวลานี้"
+                    class="edit-btn min-w-[28px] min-h-[28px] p-1.5 text-gray-600 hover:text-blue-600 dark:text-gray-200 dark:hover:text-blue-400 rounded hover:bg-blue-50 dark:hover:bg-gray-600 transition-colors">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M11 5H6a2 2 0 00-2-2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z">
                         </path>
                     </svg>
                 </button>
-                <button
-                    class="delete-btn p-1.5 text-gray-400 hover:text-red-500 rounded hover:bg-red-50 dark:hover:bg-gray-600 transition-colors">
+                <button type="button" title="ลบเวลานี้" aria-label="ลบเวลานี้"
+                    class="delete-btn min-w-[28px] min-h-[28px] p-1.5 text-gray-600 hover:text-red-600 dark:text-gray-200 dark:hover:text-red-400 rounded hover:bg-red-50 dark:hover:bg-gray-600 transition-colors">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16">
@@ -405,34 +425,41 @@
         <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-sm relative overflow-hidden transform transition-all scale-95 opacity-0 z-10"
             id="modal-content">
             <div class="bg-blue-600 p-4 text-white">
-                <h3 class="text-lg font-bold" id="modal-title">เพิ่มช่วงเวลาพัก</h3>
+                <h3 class="text-lg font-bold" id="modal-title">เพิ่มเวลาแจ้งเตือน</h3>
             </div>
             <form id="break-form" class="p-6 space-y-4">
                 <input type="hidden" id="edit-id">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="slot-time-input"
+                            class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">เวลาแจ้งเตือน</label>
+                        <input type="time" id="slot-time-input" required
+                            class="w-full border border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-lg p-2 shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:text-white">
+                    </div>
+                    <div>
+                        <label for="slot-type-input"
+                            class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ประเภท</label>
+                        <select id="slot-type-input"
+                            class="w-full border border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-lg p-2 shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:text-white text-sm">
+                            <option value="work">🟢 เข้างาน</option>
+                            <option value="break">🛑 พักเบรค</option>
+                        </select>
+                    </div>
+                </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ชื่อช่วงเวลา</label>
-                    <input type="text" id="break-name-input" required
-                        class="w-full border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:text-white"
-                        placeholder="เช่น เบรคบ่าย">
+                    <label for="slot-name-input"
+                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">ชื่อรายการแจ้งเตือน</label>
+                    <input type="text" id="slot-name-input" required
+                        class="w-full border border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-lg p-2 shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:text-white"
+                        placeholder="เช่น เข้างานเช้า, พักเที่ยง">
                 </div>
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">เวลาเริ่ม</label>
-                        <input type="time" id="break-start-input" required
-                            class="w-full border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:text-white">
-                    </div>
-                    <div>
-                        <label
-                            class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">เวลาสิ้นสุด</label>
-                        <input type="time" id="break-end-input" required
-                            class="w-full border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:text-white">
-                    </div>
-                </div>
-                <div class="flex justify-end gap-2 pt-4">
+                <p id="slot-form-error"
+                    class="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 p-2 rounded-lg hidden"></p>
+                <div class="flex justify-end gap-2 pt-2">
                     <button type="button" id="modal-cancel"
                         class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 transition-colors">ยกเลิก</button>
                     <button type="submit"
-                        class="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition-colors">บันทึก</button>
+                        class="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition-colors">บันทึกเวลา</button>
                 </div>
             </form>
         </div>
@@ -455,11 +482,14 @@
                 class="px-8 py-4 bg-white text-red-600 rounded-full font-bold text-xl hover:bg-gray-100 transform hover:scale-105 transition-all shadow-lg flex items-center gap-2 mx-auto">
                 <span>ปิดเสียงแจ้งเตือน (Stop)</span>
             </button>
-            <p class="text-white/50 text-sm">เสียงจะหยุดอัตโนมัติเมื่อเล่นจบ</p>
+            <p id="alarm-auto-close-hint" class="text-white/80 text-sm">
+                หน้าต่างนี้จะปิดอัตโนมัติเมื่อเสียงจบ หรือภายใน 45 วินาที
+            </p>
         </div>
     </div>
 
-
+    <!-- Non-blocking Toast Notification -->
+    <div id="app-toast" role="status" aria-live="polite" class="hidden"></div>
 
     <script src="app.js"></script>
 </body>
