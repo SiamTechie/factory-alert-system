@@ -29,11 +29,12 @@ function createMockDom() {
         className: '',
         style: {},
         children: [],
+        attrs: {},
         classList: makeClassList(),
         appendChild(child) { this.children.push(child); },
         replaceChildren(...nodes) { this.children = [...nodes]; },
-        setAttribute() {},
-        removeAttribute() {},
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        removeAttribute(k) { delete this.attrs[k]; },
         focus() {}
     });
 
@@ -46,7 +47,10 @@ function createMockDom() {
         'moon-icon', 'alarm-overlay', 'alarm-title', 'alarm-subtitle',
         'alarm-auto-close-hint', 'progress-markers', 'day-progress',
         'progress-start-label', 'progress-end-label', 'progress-text',
-        'status-badge', 'status-bg', 'auto-dismiss-select', 'app-toast'
+        'status-badge', 'status-badge-text', 'status-bg', 'nature-scene',
+        'scene-day-art', 'scene-night-art', 'sun-core', 'sun-glow',
+        'break-coffee-art', 'slot-timeline', 'motion-toggle',
+        'auto-dismiss-select', 'app-toast'
     ];
     ids.forEach(id => elements.set(id, makeEl(id)));
     elements.get('alarm-overlay').classList.add('hidden');
@@ -74,7 +78,7 @@ function createMockStorage(initial = {}) {
     };
 }
 
-function withBrowserMocks({ storageData = {}, audioPlayImpl, now = new Date('2026-12-03T07:00:00') }, fn) {
+async function withBrowserMocks({ storageData = {}, audioPlayImpl, now = new Date('2026-12-03T07:00:00') }, fn) {
     const prevDoc = global.document;
     const prevWin = global.window;
     const prevStorageDesc = Object.getOwnPropertyDescriptor(global, 'localStorage');
@@ -115,7 +119,7 @@ function withBrowserMocks({ storageData = {}, audioPlayImpl, now = new Date('202
     };
 
     try {
-        return fn({
+        return await fn({
             elements,
             localStorage,
             playCalls,
@@ -355,5 +359,74 @@ test('8. Late onloadedmetadata firing after play() rejection never overwrites au
         assert.equal(capturedAudio.onloadedmetadata, null);
         await new Promise(r => setTimeout(r, 40));
         assert.equal(mgr.isOverlayOpen, false, 'Auto-dismiss completed on time without reset');
+    });
+});
+
+test('9. Day-cycle ambient scene switches cleanly across morning, break, evening, night, and motion toggle', () => {
+    withBrowserMocks({ now: new Date('2026-12-04T09:30:00') }, ({ elements, nowProvider, setNow }) => {
+        const mgr = new AlarmManager({ autoStart: false, nowProvider });
+        mgr.dom = mgr.resolveDom();
+        mgr.seedPassedSlotsOnBoot(nowProvider());
+
+        // 09:30 morning work -> day scene ON, night OFF, coffee OFF
+        mgr.updateSystemStatus();
+        assert.equal(elements.get('scene-day-art').classList.contains('hidden'), false);
+        assert.equal(elements.get('scene-night-art').classList.contains('hidden'), true);
+        assert.equal(elements.get('break-coffee-art').classList.contains('hidden'), true);
+        assert.equal(elements.get('sun-core').attrs.fill, '#f59e0b');
+
+        // 12:15 lunch break -> steaming coffee cup ON
+        setNow('2026-12-04T12:15:00');
+        mgr.seedPassedSlotsOnBoot(nowProvider());
+        mgr.updateSystemStatus();
+        assert.equal(elements.get('break-coffee-art').classList.contains('hidden'), false);
+
+        // 17:45 evening work -> warm sunset tint
+        setNow('2026-12-04T17:45:00');
+        mgr.seedPassedSlotsOnBoot(nowProvider());
+        mgr.updateSystemStatus();
+        assert.equal(elements.get('sun-core').attrs.fill, '#ea580c');
+        assert.equal(elements.get('break-coffee-art').classList.contains('hidden'), true);
+
+        // 21:00 night -> stars ON, day sun OFF
+        setNow('2026-12-04T21:00:00');
+        mgr.updateSystemStatus();
+        assert.equal(elements.get('scene-night-art').classList.contains('hidden'), false);
+        assert.equal(elements.get('scene-day-art').classList.contains('hidden'), true);
+
+        // Turning off motionEnabled hides ambient scene
+        mgr.settings.motionEnabled = false;
+        mgr.applyTheme();
+        mgr.updateSystemStatus();
+        assert.equal(elements.get('nature-scene').classList.contains('hidden'), true);
+    });
+});
+
+test('10. 5-Slot Milestone Timeline renders active, completed, next, and tomorrow states without redundant DOM rebuilds', () => {
+    withBrowserMocks({ now: new Date('2026-12-04T12:15:00') }, ({ elements, nowProvider, setNow }) => {
+        const mgr = new AlarmManager({ autoStart: false, nowProvider });
+        mgr.dom = mgr.resolveDom();
+        mgr.seedPassedSlotsOnBoot(nowProvider());
+
+        // 12:15 lunch break -> 08:00 done (✓), 12:00 active break (☕), 13:00 next (▶)
+        mgr.updateSystemStatus();
+        const timeline = elements.get('slot-timeline');
+        assert.equal(timeline.children.length, 5);
+        const firstRenderFirstNode = timeline.children[0];
+        assert.equal(timeline.children[0].children[0].textContent, '✓ 08:00');
+        assert.equal(timeline.children[1].children[0].textContent, '☕ 12:00');
+        assert.equal(timeline.children[2].children[0].textContent, '▶ 13:00');
+
+        // Next second (12:15:01) with identical slot state must NOT recreate DOM nodes
+        setNow('2026-12-04T12:15:01');
+        mgr.updateSystemStatus();
+        assert.equal(timeline.children[0], firstRenderFirstNode, 'Timeline DOM nodes cached across ticks');
+
+        // 20:00 after-hours -> 08:00 marked as tomorrow's next slot
+        setNow('2026-12-04T20:00:00');
+        mgr.seedPassedSlotsOnBoot(nowProvider());
+        mgr.updateSystemStatus();
+        assert.equal(timeline.children[0].children[0].textContent, '▶ 08:00 (พรุ่งนี้)');
+        assert.equal(timeline.children[4].children[0].textContent, '● 17:30');
     });
 });

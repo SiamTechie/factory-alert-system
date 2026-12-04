@@ -1,7 +1,7 @@
 /**
  * Factory Break Time Alert System
  * Main Application Logic
- * Updated: v1.6 - 24/7 Slot Time Schedule, Guaranteed Auto-Dismiss, Drift-Proof Trigger & Audio Unlock Guard
+ * Updated: v1.7 - Living Nature Day-Cycle Scene, 5-Slot Milestone Timeline & 24/7 Reliability
  */
 
 const DEFAULT_SLOTS = [
@@ -19,6 +19,7 @@ const DEFAULT_SETTINGS = {
     soundEnd: 'project_bell3',   // Used for 'work' slots
     notify: true,
     autoFullscreen: false,
+    motionEnabled: true,
     autoDismissSeconds: 45
 };
 
@@ -50,6 +51,7 @@ class AlarmManager {
         this.pendingDeleteId = null;
         this.pendingReset = false;
         this.toastTimer = null;
+        this.lastTimelineSignature = '';
 
         // Track triggered slot keys ("YYYY-MM-DD|HH:MM") so each slot fires at most once per day
         this.triggeredSlotKeys = new Set();
@@ -103,7 +105,16 @@ class AlarmManager {
             progressEndLabel: document.getElementById('progress-end-label'),
             progressText: document.getElementById('progress-text'),
             statusBadge: document.getElementById('status-badge'),
+            statusBadgeText: document.getElementById('status-badge-text'),
             statusBg: document.getElementById('status-bg'),
+            natureScene: document.getElementById('nature-scene'),
+            sceneDayArt: document.getElementById('scene-day-art'),
+            sceneNightArt: document.getElementById('scene-night-art'),
+            sunCore: document.getElementById('sun-core'),
+            sunGlow: document.getElementById('sun-glow'),
+            breakCoffeeArt: document.getElementById('break-coffee-art'),
+            slotTimeline: document.getElementById('slot-timeline'),
+            motionToggle: document.getElementById('motion-toggle'),
             autoDismissSelect: document.getElementById('auto-dismiss-select'),
             toast: document.getElementById('app-toast')
         };
@@ -872,17 +883,145 @@ class AlarmManager {
         }
     }
 
+    computeDayPhase(now, mode) {
+        if (mode === 'break') return 'break';
+        const hour = now.getHours();
+        if (hour >= 19 || hour < 6) return 'night';
+        if (hour >= 17) return 'evening';
+        return 'day';
+    }
+
+    updateAmbientScene(state, now) {
+        const motionOn = this.settings.motionEnabled !== false;
+        const phase = this.computeDayPhase(now, state.mode);
+        const hour = now.getHours();
+        const isNightSky = hour >= 19 || hour < 6;
+
+        if (this.dom.natureScene) {
+            this.dom.natureScene.classList.toggle('hidden', !motionOn);
+        }
+        if (this.dom.breakCoffeeArt) {
+            const showCup = motionOn && phase === 'break';
+            this.dom.breakCoffeeArt.classList.toggle('hidden', !showCup);
+            this.dom.breakCoffeeArt.classList.toggle('flex', showCup);
+        }
+        if (this.dom.sceneDayArt) {
+            this.dom.sceneDayArt.classList.toggle('hidden', isNightSky);
+        }
+        if (this.dom.sceneNightArt) {
+            this.dom.sceneNightArt.classList.toggle('hidden', !isNightSky);
+        }
+        if (this.dom.sunCore && this.dom.sunGlow) {
+            const isEvening = phase === 'evening';
+            this.dom.sunCore.setAttribute('fill', isEvening ? '#ea580c' : '#f59e0b');
+            this.dom.sunGlow.setAttribute('fill', isEvening ? '#fb923c' : '#fbbf24');
+        }
+    }
+
+    renderSlotTimeline(state) {
+        if (!this.dom.slotTimeline || typeof document === 'undefined') return;
+
+        const { mode, currentSlot, nextSlot, isNextTomorrow } = state;
+        const signature = [
+            mode,
+            currentSlot ? currentSlot.id : 'none',
+            nextSlot ? nextSlot.id : 'none',
+            isNextTomorrow ? 'tmr' : 'tdy',
+            this.slots.map(s => `${s.id}:${s.time}:${s.name}:${s.type}`).join('|')
+        ].join('::');
+
+        if (this.lastTimelineSignature === signature) return;
+        this.lastTimelineSignature = signature;
+
+        this.dom.slotTimeline.replaceChildren();
+        if (this.slots.length === 0) return;
+
+        const currentMin = currentSlot ? this.parseTime(currentSlot.time) : -1;
+
+        this.slots.forEach(slot => {
+            const pill = document.createElement('div');
+            const slotMin = this.parseTime(slot.time);
+            const isCurrent = Boolean(currentSlot && currentSlot.id === slot.id);
+            const isNext = Boolean(nextSlot && nextSlot.id === slot.id);
+            const isDone = !isCurrent && currentMin >= 0 && slotMin < currentMin;
+
+            let statusPrefix = '';
+            let pillClasses = [
+                'rounded-xl px-2.5 py-2 border text-left transition-colors duration-300 shadow-sm'
+            ];
+
+            if (isCurrent) {
+                if (mode === 'break') {
+                    statusPrefix = '☕ ';
+                    pillClasses.push(
+                        'bg-red-100 text-red-950 border-red-500 ring-2 ring-red-400/50',
+                        'dark:bg-red-900 dark:text-red-50 dark:border-red-400'
+                    );
+                } else {
+                    statusPrefix = '● ';
+                    pillClasses.push(
+                        'bg-emerald-100 text-emerald-950 border-emerald-600 ring-2 ring-emerald-400/40',
+                        'dark:bg-emerald-900 dark:text-emerald-50 dark:border-emerald-400'
+                    );
+                }
+            } else if (isNext && !isNextTomorrow) {
+                statusPrefix = '▶ ';
+                pillClasses.push(
+                    'bg-blue-100 text-blue-950 border-blue-500 ring-2 ring-blue-400/40',
+                    'dark:bg-blue-900 dark:text-blue-50 dark:border-blue-400'
+                );
+            } else if (isNext && isNextTomorrow) {
+                statusPrefix = '▶ ';
+                pillClasses.push(
+                    'bg-blue-50 text-blue-950 border-blue-400',
+                    'dark:bg-blue-950 dark:text-blue-100 dark:border-blue-500'
+                );
+            } else if (isDone) {
+                statusPrefix = '✓ ';
+                pillClasses.push(
+                    'bg-emerald-50/90 text-emerald-900 border-emerald-300',
+                    'dark:bg-emerald-950/70 dark:text-emerald-100 dark:border-emerald-700'
+                );
+            } else {
+                pillClasses.push(
+                    'bg-white/90 text-gray-800 border-gray-300',
+                    'dark:bg-gray-800/90 dark:text-gray-100 dark:border-gray-600'
+                );
+            }
+
+            pill.className = pillClasses.join(' ');
+
+            const timeRow = document.createElement('div');
+            timeRow.className = 'font-mono text-xs font-bold leading-tight';
+            timeRow.textContent = isNext && isNextTomorrow
+                ? `${statusPrefix}${slot.time} (พรุ่งนี้)`
+                : `${statusPrefix}${slot.time}`;
+
+            const nameRow = document.createElement('div');
+            nameRow.className = 'text-xs font-semibold truncate mt-0.5';
+            nameRow.textContent = slot.name;
+
+            pill.appendChild(timeRow);
+            pill.appendChild(nameRow);
+            this.dom.slotTimeline.appendChild(pill);
+        });
+    }
+
     renderDashboardState(state, now) {
         if (!this.dom.statusBadge) return;
 
         const { mode, currentSlot, nextSlot, nextTargetDate, isNextTomorrow } = state;
+        const setBadgeLabel = (txt) => {
+            if (this.dom.statusBadgeText) this.dom.statusBadgeText.textContent = txt;
+            else this.dom.statusBadge.textContent = txt;
+        };
 
         if (mode === 'break' && currentSlot) {
             this.currentStatus = 'break';
             this.updateThemeColors('break');
-            this.dom.statusBadge.textContent = `🛑 ช่วงเวลาพัก: ${currentSlot.name}`;
+            setBadgeLabel(`🛑 ช่วงเวลาพัก: ${currentSlot.name}`);
             this.dom.statusBadge.className = [
-                'inline-block px-5 py-2 rounded-full text-base font-bold mb-6 shadow-sm animate-pulse-soft',
+                'inline-flex items-center gap-2.5 px-5 py-2 rounded-full text-base font-bold mb-5 shadow-sm animate-pulse-soft',
                 'bg-red-100 text-red-900 dark:bg-red-900 dark:text-red-100'
             ].join(' ');
 
@@ -901,9 +1040,9 @@ class AlarmManager {
             const statusLabel = currentSlot
                 ? `🟢 เวลาทำงาน (${currentSlot.name})`
                 : '🟢 รอเริ่มกะเช้า / เวลาปกติ';
-            this.dom.statusBadge.textContent = statusLabel;
+            setBadgeLabel(statusLabel);
             this.dom.statusBadge.className = [
-                'inline-block px-5 py-2 rounded-full text-base font-bold mb-6 shadow-sm transition-colors duration-300',
+                'inline-flex items-center gap-2.5 px-5 py-2 rounded-full text-base font-bold mb-5 shadow-sm transition-colors duration-300',
                 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100'
             ].join(' ');
 
@@ -922,6 +1061,9 @@ class AlarmManager {
                 this.dom.countdown.classList.remove('text-red-600', 'dark:text-red-400');
             }
         }
+
+        this.updateAmbientScene(state, now);
+        this.renderSlotTimeline(state);
     }
 
     updateThemeColors(mode) {
@@ -1079,8 +1221,12 @@ class AlarmManager {
 
         if (volSlider) volSlider.value = this.settings.volume;
         if (volVal) volVal.textContent = `${this.settings.volume}%`;
+        const motionOn = this.settings.motionEnabled !== false;
+        document.documentElement.classList.toggle('motion-paused', !motionOn);
+
         if (notifyToggle) notifyToggle.checked = Boolean(this.settings.notify);
         if (autoFs) autoFs.checked = Boolean(this.settings.autoFullscreen);
+        if (this.dom.motionToggle) this.dom.motionToggle.checked = motionOn;
         if (this.dom.autoDismissSelect) {
             this.dom.autoDismissSelect.value = String(
                 this.settings.autoDismissSeconds || DEFAULT_SETTINGS.autoDismissSeconds
@@ -1279,6 +1425,13 @@ class AlarmManager {
             byId('auto-fullscreen').onchange = (e) => {
                 this.settings.autoFullscreen = e.target.checked;
                 this.saveSettings();
+            };
+        }
+        if (this.dom.motionToggle) {
+            this.dom.motionToggle.onchange = (e) => {
+                this.settings.motionEnabled = e.target.checked;
+                this.saveSettings();
+                this.updateSystemStatus();
             };
         }
         if (this.dom.autoDismissSelect) {
